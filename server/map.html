@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Тайғақ — карта гололёда</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f1b2d; --muted: #5b6b80; --line: #e3e9f1; --bg: #ffffff; --soft: #f3f6fa;
+    --brand: #0b4f8a; --brand-2: #1677c9;
+    --red: #d92d20; --yellow: #e8a100; --green: #12a150; --blue: #2563eb; --grey: #98a2b3;
+    --shadow: 0 10px 30px rgba(15, 27, 45, .16), 0 2px 6px rgba(15, 27, 45, .08);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.45 Manrope, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--ink); }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  #map { position: absolute; inset: 0; background: #e8eef5; }
+
+  /* ---------- Панель ---------- */
+  #panel { position: absolute; z-index: 20; top: 14px; left: 14px; width: 380px; max-height: calc(100% - 28px);
+    background: var(--bg); border-radius: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; }
+  .head { padding: 16px 16px 12px; background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { flex: none; }
+  .brand h1 { font-size: 21px; line-height: 1.1; margin: 0; font-weight: 800; letter-spacing: .2px; }
+  .brand p { margin: 2px 0 0; font-size: 13px; opacity: .85; }
+  .head-actions { margin-left: auto; display: flex; gap: 6px; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; font-size: 12px; }
+  .icon-btn:hover { background: rgba(255,255,255,.26); }
+  .grab { display: none; }
+
+  .body { overflow: auto; padding: 14px 16px 6px; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .stat { border: 1px solid var(--line); border-radius: 12px; padding: 7px 6px 6px; text-align: left; background: #fff; transition: opacity .15s; }
+  .stat b { display: block; font-size: 20px; line-height: 1.1; }
+  .stat span { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); line-height: 1.2; }
+  .stat i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+  .stat.off { opacity: .38; }
+  .stat[aria-pressed="true"] { border-color: #c8d5e5; }
+
+  .card { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--soft); }
+  .card h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+  .fc { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; align-items: end; height: 54px; }
+  .fc div { border-radius: 5px 5px 3px 3px; position: relative; }
+  .fc-x { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; margin-top: 4px; font-size: 10.5px; color: var(--muted); text-align: center; }
+  .fc-sum { margin-top: 8px; font-size: 13.5px; font-weight: 600; }
+  .fc-x b { color: var(--ink); font-weight: 700; }
+  .wx-now { display: flex; align-items: center; gap: 10px; }
+  .wx-t { font-size: 30px; font-weight: 800; line-height: 1; }
+  .wx-d { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .wx-meta { margin-left: auto; display: grid; gap: 1px; font-size: 12px; color: var(--muted); text-align: right; }
+  .wx-meta b { color: var(--ink); white-space: nowrap; }
+  .wx-alert { margin-top: 8px; padding: 7px 10px; border-radius: 9px; background: #fef2f2; color: #991b1b; font-size: 13px; font-weight: 700; }
+  .wx-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .wx-days > div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; }
+  .wx-days span { flex-basis: 100%; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: capitalize; }
+  .wx-days b { font-size: 14px; }
+  .wx-days small { color: var(--muted); font-size: 12px; }
+
+  .cta { margin-top: 12px; width: 100%; min-height: 48px; border-radius: 14px; background: var(--red); color: #fff; font-weight: 800; font-size: 16px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 6px 16px rgba(217,45,32,.28); }
+  .cta.active { background: var(--ink); box-shadow: none; }
+
+  .tabs { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--line); }
+  .tab { padding: 9px 10px; font-weight: 700; font-size: 14px; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .tab[aria-selected="true"] { color: var(--ink); border-color: var(--brand-2); }
+  .tab small { font-size: 12px; background: var(--soft); border-radius: 20px; padding: 1px 7px; margin-left: 4px; }
+
+  #list { list-style: none; margin: 6px 0 0; padding: 0; }
+  #list li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 2px; border-bottom: 1px solid var(--line); }
+  #list li .d { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+  #list li .t { font-weight: 700; font-size: 14px; cursor: pointer; }
+  #list li .s { font-size: 12.5px; color: var(--muted); }
+  #list li .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .chip { border-radius: 9px; padding: 6px 10px; font-size: 12.5px; font-weight: 700; background: #fff; border: 1px solid var(--line); white-space: nowrap; min-height: 34px; }
+  .chip.ok { background: var(--green); color: #fff; border-color: var(--green); }
+  .chip.done { background: transparent; color: var(--green); border-color: transparent; cursor: default; }
+  .empty { color: var(--muted); padding: 14px 2px; font-size: 14px; }
+  .how { font-size: 14px; }
+  .how p { margin: 10px 0; }
+  .how .row { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0; }
+  .how .row i { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+
+  .foot { padding: 10px 16px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .badge { border-radius: 20px; padding: 2px 9px; font-weight: 700; font-size: 11.5px; }
+  .badge.demo { background: #fff4e5; color: #8a4b00; }
+  .badge.crew { background: #e7f6ec; color: #0b6b34; }
+  #demoBar { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #6b3d00; font-size: 13.5px; font-weight: 600; }
+  #demoBar a { display: inline-block; margin-top: 6px; color: #fff; background: var(--brand-2); border-radius: 9px; padding: 7px 12px; text-decoration: none; font-weight: 700; }
+
+  /* ---------- Настройки ---------- */
+  #settings { display: none; padding: 4px 16px 14px; border-bottom: 1px solid var(--line); background: #fbfcfe; }
+  #settings label { display: block; font-size: 13px; font-weight: 600; margin-top: 10px; color: var(--muted); }
+  #settings input[type=text], #settings input[type=password] { width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid #cfd8e3; border-radius: 10px; font-size: 16px; background: #fff; }
+  #settings .check { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+  .btn { min-height: 42px; padding: 0 16px; border-radius: 11px; font-weight: 700; background: var(--brand-2); color: #fff; }
+  .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+
+  /* ---------- Кнопки на карте ---------- */
+  .fab { position: absolute; z-index: 15; right: 14px; display: flex; flex-direction: column; gap: 8px; top: 14px; }
+  .fab button { width: 46px; height: 46px; border-radius: 14px; background: #fff; box-shadow: var(--shadow); display: grid; place-items: center; color: var(--ink); }
+
+  /* ---------- Отметка ---------- */
+  #hint { display: none; position: absolute; z-index: 25; top: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+  #ask { display: none; position: absolute; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); background: #fff; border-radius: 18px; box-shadow: var(--shadow); padding: 14px; }
+  #ask h4 { margin: 0 0 8px; font-size: 16px; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .quick button { border: 1px solid var(--line); border-radius: 20px; padding: 6px 12px; font-size: 13.5px; font-weight: 600; background: var(--soft); min-height: 36px; }
+  .quick button[aria-pressed="true"] { background: var(--brand-2); color: #fff; border-color: var(--brand-2); }
+  #askInput { width: 100%; margin-top: 10px; padding: 10px 12px; border: 1px solid #cfd8e3; border-radius: 10px; font-size: 16px; }
+  #askErr { margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  .row-btns { display: flex; gap: 8px; margin-top: 10px; }
+  .row-btns .btn { flex: 1; }
+
+  #toast { position: absolute; z-index: 40; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .25s; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-weight: 600; pointer-events: none; max-width: calc(100% - 24px); text-align: center; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- Маркеры и карточки ---------- */
+  .mk { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: pointer; display: grid; place-items: center; }
+  .mk::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+  .mk.red { background: var(--red); animation: pulse 1.8s infinite; }
+  .mk.yellow { background: var(--yellow); } .mk.green { background: var(--green); } .mk.unknown { background: var(--grey); }
+  .mk.report { width: 24px; height: 24px; border-radius: 6px 50% 50% 50%; transform: rotate(45deg); background: var(--blue); }
+  .mk.report::after { width: 6px; height: 6px; }
+  .mk.cleaned { background: var(--grey) !important; animation: none; opacity: .8; }
+  .mk.report.unv { opacity: .6; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .chip.warn { color: #9a3412; border-color: #fed7aa; background: #fff7ed; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(217,45,32,.55), 0 2px 6px rgba(0,0,0,.35); } 70% { box-shadow: 0 0 0 14px rgba(217,45,32,0), 0 2px 6px rgba(0,0,0,.35); } 100% { box-shadow: 0 0 0 0 rgba(217,45,32,0), 0 2px 6px rgba(0,0,0,.35); } }
+  .pop { width: 270px; background: #fff; border-radius: 14px; box-shadow: var(--shadow); padding: 12px 13px; transform: translate(-50%, calc(-100% - 22px)); font-size: 13.5px; cursor: default; }
+  .pop .ttl { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .pop .ttl b { font-size: 15px; }
+  .pop .x { width: 30px; height: 30px; border-radius: 8px; font-size: 18px; color: var(--muted); }
+  .pill { display: inline-block; border-radius: 20px; padding: 2px 9px; font-weight: 700; font-size: 12px; color: #fff; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin-top: 8px; }
+  .grid4 div { background: var(--soft); border-radius: 9px; padding: 6px 8px; }
+  .grid4 small { display: block; color: var(--muted); font-size: 11.5px; }
+  .grid4 b { font-size: 15px; white-space: nowrap; }
+  .pop .photo { display: block; margin-top: 8px; border-radius: 10px; overflow: hidden; background: var(--soft); }
+  .pop .photo img { display: block; width: 100%; height: 150px; object-fit: cover; }
+  .photoRow { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+  .photoBtn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 2px dashed #9db8d6; border-radius: 12px; color: var(--brand); font-weight: 700; background: #f5f9fd; cursor: pointer; }
+  .photoBtn small { font-weight: 600; color: var(--muted); }
+  .photoBtn.has { border-style: solid; border-color: var(--green); color: #0b6b34; background: #f0faf3; }
+  #photoPrev { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; display: none; }
+  #photoInput { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .spark { margin-top: 8px; }
+  .spark svg { width: 100%; height: 70px; display: block; }
+  .spark .lg { display: flex; gap: 10px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .spark .lg i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 4px; }
+  .pop .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .pop .acts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+
+  /* ---------- Телефон: панель снизу ---------- */
+  @media (max-width: 640px) {
+    #panel { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 62%; border-radius: 18px 18px 0 0; transition: max-height .25s; }
+    #panel.collapsed { max-height: 132px; }
+    .grab { display: block; width: 44px; height: 5px; border-radius: 4px; background: rgba(255,255,255,.55); margin: -6px auto 8px; }
+    .head { padding-top: 12px; cursor: pointer; }
+    .fab { top: 12px; right: 12px; }
+    #ask { bottom: 10px; }
+    #toast { bottom: auto; top: 70px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<section id="panel" aria-label="Тайғақ">
+  <div class="head" id="head">
+    <div class="grab"></div>
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="rgba(255,255,255,.18)"/><g stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M17 7v20M8.3 12l17.4 10M8.3 22l17.4-10"/><path d="M14 9.5l3 2 3-2M14 24.5l3-2 3 2"/></g></svg>
+      <div><h1>Тайғақ</h1><p data-i="subtitle">Карта гололёда · Астана</p></div>
+      <div class="head-actions">
+        <button class="icon-btn" id="langBtn" aria-label="Тіл / Язык">ҚАЗ</button>
+        <button class="icon-btn" id="settingsBtn" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings">
+    <label><span data-i="key">Ключ API 2ГИС</span><input type="text" id="keyInput" autocomplete="off" spellcheck="false"></label>
+    <label><span data-i="server">Адрес сервера (…/exec)</span><input type="text" id="urlInput" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label><span data-i="pin">PIN службы уборки (необязательно)</span><input type="password" id="pinInput" inputmode="numeric" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="demoInput"> <span data-i="demoMode">Демо-режим (тестовые точки)</span></label>
+    <div class="row-btns"><button class="btn" id="saveBtn" data-i="save">Сохранить</button><button class="btn ghost" id="closeSettings" data-i="cancel">Отмена</button></div>
+  </div>
+
+  <div class="body">
+    <div id="demoBar" hidden></div>
+    <div class="stats" id="stats">
+      <button class="stat" data-f="red" aria-pressed="true"><b id="nRed">0</b><span><i style="background:var(--red)"></i><span data-i="sRed">Опасно</span></span></button>
+      <button class="stat" data-f="yellow" aria-pressed="true"><b id="nYellow">0</b><span><i style="background:var(--yellow)"></i><span data-i="sYellow">Возможен</span></span></button>
+      <button class="stat" data-f="green" aria-pressed="true"><b id="nGreen">0</b><span><i style="background:var(--green)"></i><span data-i="sGreen">Норма</span></span></button>
+      <button class="stat" data-f="report" aria-pressed="true"><b id="nReport">0</b><span><i style="background:var(--blue)"></i><span data-i="sReport">Отметки</span></span></button>
+    </div>
+
+    <div class="card" id="wxCard">
+      <h3><span data-i="wxTitle">Погода в Астане</span><span data-i="wxSrc">Open-Meteo</span></h3>
+      <div id="wx">…</div>
+    </div>
+
+    <div class="card" id="fcCard">
+      <h3><span data-i="fcTitle">Прогноз риска на 12 часов</span><span data-i="fcSrc">по погоде</span></h3>
+      <div class="fc" id="fc"></div>
+      <div class="fc-x" id="fcX"></div>
+      <div class="fc-sum" id="fcSum">…</div>
+    </div>
+
+    <button class="cta" id="reportBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><path d="M12 7v4M12 14h.01"/></svg><span data-i="report">Отметить гололёд</span></button>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabList" aria-selected="true"><span data-i="tabList">Уборка</span><small id="nList">0</small></button>
+      <button class="tab" role="tab" id="tabHow" aria-selected="false" data-i="tabHow">Как это работает</button>
+    </div>
+    <ul id="list"></ul>
+    <div class="how" id="how" hidden></div>
+  </div>
+
+  <div class="foot"><span id="status">…</span><span id="badges"></span></div>
+</section>
+
+<div class="fab">
+  <button id="locBtn" aria-label="Моё место"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button id="refreshBtn" aria-label="Обновить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
+</div>
+
+<div id="hint" data-i="hint">Нажмите на карту там, где скользко</div>
+<div id="ask" role="dialog" aria-labelledby="askTitle">
+  <h4 id="askTitle" data-i="askTitle">Что скользко?</h4>
+  <div class="quick" id="quick"></div>
+  <div class="photoRow">
+    <label class="photoBtn" id="photoBtn" for="photoInput"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="photoLbl">Добавить фото места</span> <small id="photoReq">обязательно</small></label>
+    <img id="photoPrev" alt="">
+    <input type="file" id="photoInput" accept="image/*" capture="environment">
+  </div>
+  <input id="askInput" maxlength="200">
+  <div id="askErr" role="alert" hidden></div>
+  <input id="hpInput" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+  <div class="row-btns"><button class="btn" id="askSend" data-i="send">Отправить</button><button class="btn ghost" id="askCancel" data-i="cancel">Отмена</button></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://mapgl.2gis.com/api/js/v1"></script>
+<script>
+{
+// ================= Настройки по умолчанию =================
+const CONFIG = {
+  // Ключ 2ГИС и демо-режим подставляет сервер (?page=map, ?page=map&demo=1).
+  key: '__MAP_KEY__'.indexOf('__') === 0 ? '' : '__MAP_KEY__',
+  demoForced: '__DEMO__' === '1',
+  // Когда карта открыта с самого сервера (?page=map), адрес подставится сам.
+  serverUrl: '__SERVER_URL__'.indexOf('__') === 0 ? '' : '__SERVER_URL__',
+  center: [71.4304, 51.1282],   // Астана [долгота, широта]
+  zoom: 13,
+  refreshMs: 15000,   // как часто карта спрашивает сервер о новых метках
+  forecastMs: 30 * 60000,
+  cleanedHideHours: 6,
+  mergeMeters: 50     // одно место — одна отметка (как на сервере)
+};
+
+// ================= Тексты RU / KZ =================
+const T = {
+  ru: {
+    subtitle: 'Карта гололёда · Астана', key: 'Ключ API 2ГИС', server: 'Адрес сервера (…/exec)', pin: 'PIN службы уборки (необязательно)',
+    demoMode: 'Демо-режим (тестовые точки)', save: 'Сохранить', cancel: 'Отмена', send: 'Отправить',
+    sRed: 'Опасно', sYellow: 'Возможен', sGreen: 'Норма', sReport: 'Отметки',
+    fcTitle: 'Прогноз риска на 12 часов', fcSrc: 'по погоде', report: 'Отметить гололёд', stop: 'Отменить отметку',
+    tabList: 'Уборка', tabHow: 'Как это работает', hint: 'Нажмите на карту там, где скользко', askTitle: 'Что скользко?',
+    askPh: 'Уточните, например: у 3-го подъезда', quick: ['Тротуар', 'Ступени', 'Остановка', 'Двор', 'Переход', 'Вход в здание'],
+    red: 'Опасно: гололёд', yellow: 'Возможен гололёд', green: 'Нормально', unknown: 'Нет данных', reportT: 'Отметка жителя',
+    surface: 'Поверхность', air: 'Воздух', hum: 'Влажность', dew: 'Точка росы', sensor: 'Датчик',
+    now: 'только что', min: 'мин назад', hr: 'ч назад', updated: 'Обновлено', show: 'Показать', confirm: 'Ещё скользко', confirmed: 'Подтверждено',
+    cleaned: 'Убрано', markCleaned: 'Убрано', cleanedAt: 'Убрано в', confirms: 'Подтвердили', noDanger: 'Опасных мест сейчас нет. Хорошая новость.',
+    noKey: 'Вставьте ключ API 2ГИС в настройках, чтобы загрузить карту.', noServer: 'Сервер не указан: укажите адрес в настройках или включите демо-режим.',
+    loadErr: 'Не удалось загрузить данные с сервера.', sent: 'Спасибо! Отметка отправлена.', sentLocal: 'Отметка видна только на этом устройстве: сервер недоступен.',
+    thanks: 'Спасибо, подтверждение учтено.', cleanedOk: 'Отмечено: убрано.', pinBad: 'Неверный PIN службы уборки.', pinOk: 'Режим службы уборки включён.',
+    demo: 'Демо', crew: 'Уборка', dispute: 'Здесь не скользко', disputed: 'Спасибо, учтено: не скользко.', voted: 'Вы уже голосовали за эту отметку.', merged: 'Рядом уже есть отметка — засчитали как подтверждение.', errRate: 'Слишком много отметок подряд. Попробуйте через 10 минут.', errFar: 'Отметки принимаются только в пределах Астаны.', errText: 'Комментарий не прошёл проверку: без ссылок и грубых слов.', errBot: 'Отметка не принята. Попробуйте ещё раз.', errNonsense: 'Комментарий похож на случайный набор символов. Опишите место словами или оставьте поле пустым.', errIrrelevant: 'Напишите, что именно скользко: тротуар, ступени, остановка, подъезд, адрес (например «Абая 10») — или просто выберите вариант выше.', unverified: 'не подтверждена', wxTitle: 'Погода в Астане', wxSrc: 'Open-Meteo', feels: 'ощущается', wind: 'ветер', ms: 'м/с', today: 'Сегодня', tomorrow: 'Завтра', freezingNow: 'Ледяной дождь: тротуары покрываются льдом прямо сейчас.', photoAdd: 'Добавить фото места', photoReq: 'обязательно', photoChange: 'Фото добавлено — заменить', photoAlt: 'Фото места', photoBusy: 'Обработка фото…', ePhoto: 'Отметка не принята: добавьте фото места — это доказательство, что там действительно скользко.', ePhotoOld: 'Фото сделано больше суток назад. Сфотографируйте место сейчас.', ePhotoBad: 'Не удалось прочитать фото. Попробуйте сделать снимок ещё раз.', ePhotoBig: 'Фото слишком большое. Попробуйте сделать снимок ещё раз.', sending: 'Отправка…', eWords: 'Отметка не принята: в комментарии есть грубые слова. Опишите место без них, например: «Скользкие ступени у входа в поликлинику».', eLink: 'Отметка не принята: ссылки и упоминания аккаунтов запрещены. Опишите только место, например: «Наледь на переходе у школы № 12».', eNonsense: 'Отметка не принята: комментарий похож на случайный набор букв или цифр. Напишите понятно, например: «Лёд на тротуаре у остановки Сарыарка».', eIrrelevant: 'Отметка не принята: из комментария непонятно, что и где скользко. Напишите, например: «Скользко у 3-го подъезда, Абая 10» — или выберите готовый вариант выше.', eFar: 'Отметки принимаются только в пределах Астаны. Выберите место на карте города.', eRate: 'Вы отправили слишком много отметок подряд. Попробуйте снова через 10 минут.', eBot: 'Отметка не принята. Подождите пару секунд и отправьте ещё раз.', eOther: 'Сервер не принял отметку. Попробуйте ещё раз.', nearExists: 'Здесь уже есть отметка. Подтвердите её — так она станет важнее для уборки.', reject: 'Ложная — скрыть', rejected: 'Отметка скрыта.', spamHow: 'Защита от ложных отметок: не больше 3 отметок с устройства за 10 минут, только в пределах Астаны, без ссылок, мата и бессмысленных наборов букв. Одно место — одна отметка: новая отметка ближе 50 м к существующей считается её подтверждением. К каждой отметке нужно фото места, комментарий должен описывать место или гололёд. Неподтверждённые отметки бледнее и исчезают через 6 часов. Если отметку оспорили двое и больше, чем подтвердили, она скрывается; служба уборки может скрыть ложную отметку.', demoBar: 'Демо-режим: датчики demo-1…4 и отметки ненастоящие, новые отметки не сохраняются.', live: 'Открыть живую карту', demoSent: 'Демо-режим: отметка видна только вам и не сохраняется.', fcRisk: 'Ближайший риск гололёда: ', fcNone: 'В ближайшие 12 часов риск по прогнозу не ожидается.', fcErr: 'Прогноз погоды сейчас недоступен.',
+    fcNote: 'Прогноз по температуре воздуха, осадкам и влажности (Open-Meteo). Датчики точнее: они меряют сам тротуар.',
+    locErr: 'Браузер не дал доступ к местоположению.', chart: '24 ч', chartNo: 'История появится после нескольких замеров.',
+    loading: 'Загрузка…', at: 'в',
+    how: [
+      ['red', 'Красный — поверхность 0 °C или холоднее и не теплее точки росы: на ней намерзает лёд. Убирать в первую очередь.'],
+      ['yellow', 'Жёлтый — поверхность до +2 °C при высокой влажности: гололёд может появиться в ближайшие часы.'],
+      ['green', 'Зелёный — риска нет.'],
+      ['blue', 'Синие метки ставят жители. Если место всё ещё скользкое, нажмите «Ещё скользко»: так служба уборки видит, где важнее.']
+    ],
+    howText: 'Датчик на столбе раз в 5 минут измеряет температуру тротуара (инфракрасный датчик) и влажность воздуха, считает точку росы и отправляет данные на сервер. Служба уборки получает список мест по срочности и отмечает «Убрано».'
+  },
+  kz: {
+    subtitle: 'Көктайғақ картасы · Астана', key: '2ГИС API кілті', server: 'Сервер мекенжайы (…/exec)', pin: 'Тазалау қызметінің PIN коды (міндетті емес)',
+    demoMode: 'Демо режим (сынақ нүктелері)', save: 'Сақтау', cancel: 'Болдырмау', send: 'Жіберу',
+    sRed: 'Қауіпті', sYellow: 'Мүмкін', sGreen: 'Қалыпты', sReport: 'Белгілер',
+    fcTitle: '12 сағаттық қауіп болжамы', fcSrc: 'ауа райы бойынша', report: 'Көктайғақты белгілеу', stop: 'Белгілеуді тоқтату',
+    tabList: 'Тазалау', tabHow: 'Бұл қалай жұмыс істейді', hint: 'Тайғақ жерді картадан басыңыз', askTitle: 'Не тайғақ?',
+    askPh: 'Нақтылаңыз, мысалы: 3-кіреберіс жанында', quick: ['Жаяу жол', 'Баспалдақ', 'Аялдама', 'Аула', 'Өткел', 'Ғимаратқа кіреберіс'],
+    red: 'Қауіпті: көктайғақ', yellow: 'Көктайғақ болуы мүмкін', green: 'Қалыпты', unknown: 'Дерек жоқ', reportT: 'Тұрғын белгісі',
+    surface: 'Жер беті', air: 'Ауа', hum: 'Ылғалдылық', dew: 'Шық нүктесі', sensor: 'Датчик',
+    now: 'жаңа ғана', min: 'мин бұрын', hr: 'сағ бұрын', updated: 'Жаңартылды', show: 'Көрсету', confirm: 'Әлі тайғақ', confirmed: 'Расталды',
+    cleaned: 'Тазаланды', markCleaned: 'Тазаланды', cleanedAt: 'Тазаланды', confirms: 'Растағандар', noDanger: 'Қазір қауіпті жерлер жоқ.',
+    noKey: 'Картаны жүктеу үшін баптауларға 2ГИС API кілтін енгізіңіз.', noServer: 'Сервер көрсетілмеген: баптауларда мекенжайды енгізіңіз немесе демо режимді қосыңыз.',
+    loadErr: 'Серверден деректер жүктелмеді.', sent: 'Рақмет! Белгі жіберілді.', sentLocal: 'Белгі тек осы құрылғыда көрінеді: сервер қолжетімсіз.',
+    thanks: 'Рақмет, растау есепке алынды.', cleanedOk: 'Белгіленді: тазаланды.', pinBad: 'Тазалау қызметінің PIN коды қате.', pinOk: 'Тазалау қызметі режимі қосылды.',
+    demo: 'Демо', crew: 'Тазалау', dispute: 'Мұнда тайғақ емес', disputed: 'Рақмет, есептелді: тайғақ емес.', voted: 'Бұл белгіге дауыс бердіңіз.', merged: 'Жақын жерде белгі бар — растау ретінде есептелді.', errRate: 'Белгілер тым көп. 10 минуттан кейін қайталаңыз.', errFar: 'Белгілер тек Астана шегінде қабылданады.', errText: 'Пікір тексеруден өтпеді: сілтемесіз және дөрекі сөзсіз жазыңыз.', errBot: 'Белгі қабылданбады. Қайта көріңіз.', errNonsense: 'Пікір кездейсоқ таңбаларға ұқсайды. Орынды сөзбен сипаттаңыз немесе бос қалдырыңыз.', errIrrelevant: 'Не тайғақ екенін жазыңыз: жаяу жол, баспалдақ, аялдама, кіреберіс, мекенжай (мысалы «Абая 10») — немесе жоғарыдағы нұсқаны таңдаңыз.', unverified: 'расталмаған', wxTitle: 'Астанадағы ауа райы', wxSrc: 'Open-Meteo', feels: 'сезіледі', wind: 'жел', ms: 'м/с', today: 'Бүгін', tomorrow: 'Ертең', freezingNow: 'Мұзды жаңбыр: жаяу жолдар дәл қазір мұзға айналуда.', photoAdd: 'Орынның фотосын қосу', photoReq: 'міндетті', photoChange: 'Фото қосылды — ауыстыру', photoAlt: 'Орынның фотосы', photoBusy: 'Фото өңделуде…', ePhoto: 'Белгі қабылданбады: орынның фотосын қосыңыз — бұл жердің шынымен тайғақ екенінің дәлелі.', ePhotoOld: 'Фото бір тәуліктен бұрын түсірілген. Орынды қазір суретке түсіріңіз.', ePhotoBad: 'Фотоны оқу мүмкін болмады. Қайта түсіріп көріңіз.', ePhotoBig: 'Фото тым үлкен. Қайта түсіріп көріңіз.', sending: 'Жіберілуде…', eWords: 'Белгі қабылданбады: пікірде дөрекі сөздер бар. Орынды оларсыз сипаттаңыз, мысалы: «Емхана кіреберісіндегі тайғақ баспалдақ».', eLink: 'Белгі қабылданбады: сілтемелер мен аккаунт атауларына тыйым салынған. Тек орынды сипаттаңыз, мысалы: «№ 12 мектеп жанындағы өткелде мұз».', eNonsense: 'Белгі қабылданбады: пікір кездейсоқ әріптер мен сандарға ұқсайды. Түсінікті жазыңыз, мысалы: «Сарыарқа аялдамасы жанындағы жаяу жолда мұз».', eIrrelevant: 'Белгі қабылданбады: пікірден не және қай жерде тайғақ екені түсініксіз. Мысалы, «Абая 10, 3-кіреберіс жанында тайғақ» деп жазыңыз немесе жоғарыдағы дайын нұсқаны таңдаңыз.', eFar: 'Белгілер тек Астана шегінде қабылданады. Қала картасынан орын таңдаңыз.', eRate: 'Сіз қатарынан тым көп белгі жібердіңіз. 10 минуттан кейін қайталаңыз.', eBot: 'Белгі қабылданбады. Бірнеше секунд күтіп, қайта жіберіңіз.', eOther: 'Сервер белгіні қабылдамады. Қайта көріңіз.', nearExists: 'Мұнда белгі бар. Оны растаңыз — сонда тазалау үшін маңыздырақ болады.', reject: 'Жалған — жасыру', rejected: 'Белгі жасырылды.', spamHow: 'Жалған белгілерден қорғаныс: бір құрылғыдан 10 минутта 3 белгіден артық емес, тек Астана шегінде, сілтемесіз, боқтықсыз және мағынасыз әріптерсіз. Бір орын — бір белгі: бар белгіден 50 м-ге жақын жаңа белгі оны растау ретінде есептеледі. Әр белгіге орынның фотосы қажет, пікір орынды немесе көктайғақты сипаттауы керек. Расталмаған белгілер бозарақ және 6 сағаттан кейін жоғалады. Белгіге екі және одан көп адам қарсы болса, ол жасырылады; тазалау қызметі жалған белгіні жасыра алады.', demoBar: 'Демо режим: demo-1…4 датчиктері мен белгілер жалған, жаңа белгілер сақталмайды.', live: 'Нақты картаны ашу', demoSent: 'Демо режим: белгі тек сізге көрінеді және сақталмайды.', fcRisk: 'Ең жақын көктайғақ қаупі: ', fcNone: 'Алдағы 12 сағатта болжам бойынша қауіп күтілмейді.', fcErr: 'Ауа райы болжамы қазір қолжетімсіз.',
+    fcNote: 'Болжам ауа температурасы, жауын-шашын және ылғалдылық бойынша (Open-Meteo). Датчиктер дәлірек: олар жаяу жолдың өзін өлшейді.',
+    locErr: 'Браузер орналасқан жерге рұқсат бермеді.', chart: '24 сағ', chartNo: 'Тарих бірнеше өлшемнен кейін пайда болады.',
+    loading: 'Жүктелуде…', at: '',
+    how: [
+      ['red', 'Қызыл — жер беті 0 °C немесе одан суық және шық нүктесінен жылы емес: бетінде мұз қатады. Бірінші кезекте тазалау керек.'],
+      ['yellow', 'Сары — ылғалдылық жоғары кезде жер беті +2 °C-қа дейін: жақын сағаттарда көктайғақ пайда болуы мүмкін.'],
+      ['green', 'Жасыл — қауіп жоқ.'],
+      ['blue', 'Көк белгілерді тұрғындар қояды. Жер әлі тайғақ болса, «Әлі тайғақ» түймесін басыңыз: тазалау қызметі қай жер маңыздырақ екенін көреді.']
+    ],
+    howText: 'Бағанадағы датчик 5 минут сайын жаяу жол температурасын (инфрақызыл датчик) және ауа ылғалдылығын өлшейді, шық нүктесін есептеп, деректерді серверге жібереді. Тазалау қызметі жерлердің шұғылдық бойынша тізімін алып, «Тазаланды» деп белгілейді.'
+  }
+};
+
+// ================= Хранилище и состояние =================
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('taigaq_' + k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('taigaq_' + k, v); } catch (e) {} }
+};
+const settings = {
+  key: store.get('key', '') || CONFIG.key,
+  serverUrl: store.get('serverUrl', CONFIG.serverUrl) || CONFIG.serverUrl,
+  pin: store.get('pin', ''),
+  demo: CONFIG.demoForced,   // демо только по ссылке ?demo=1 (или галочкой до перезагрузки)
+  lang: store.get('lang', 'ru') === 'kz' ? 'kz' : 'ru'
+};
+let confirmedIds = [];
+try { confirmedIds = JSON.parse(store.get('confirmed', '[]')) || []; } catch (e) { confirmedIds = []; }
+
+// Анонимный номер устройства — для лимитов антиспама и «один голос с устройства»
+let deviceId = store.get('dev', '');
+if (!/^[0-9a-f]{16}$/.test(deviceId)) {
+  try { deviceId = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); }
+  catch (e) { deviceId = (Date.now().toString(16) + Math.random().toString(16).slice(2)).slice(0, 16); }
+  store.set('dev', deviceId);
+}
+
+const filters = { red: true, yellow: true, green: true, report: true };
+const state = { data: { devices: [], reports: [] }, local: [], tab: 'list', crew: false, pendingAt: null, quick: '' };
+let map = null, markers = [], popup = null, reportMode = false, loadTimer = null;
+
+const $ = id => document.getElementById(id);
+const L = k => (T[settings.lang][k] !== undefined ? T[settings.lang][k] : T.ru[k]);
+const COLORS = { red: '#d92d20', yellow: '#e8a100', green: '#12a150', unknown: '#98a2b3', report: '#2563eb', cleaned: '#98a2b3' };
+const RISK_ORDER = { red: 0, yellow: 2, unknown: 4, green: 5 };
+
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function num(v, d = 1) { return (v === null || v === '' || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(d); }
+function ago(t) {
+  const ms = Date.now() - new Date(t).getTime();
+  if (isNaN(ms)) return '';
+  const m = Math.round(ms / 60000);
+  return m < 1 ? L('now') : m < 60 ? m + ' ' + L('min') : Math.round(m / 60) + ' ' + L('hr');
+}
+function hhmm(t) { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString(settings.lang === 'kz' ? 'kk-KZ' : 'ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+function distM(lat1, lon1, lat2, lon2) {
+  const k = Math.PI / 180, x = (lon2 - lon1) * k * Math.cos((lat1 + lat2) / 2 * k), y = (lat2 - lat1) * k;
+  return Math.sqrt(x * x + y * y) * 6371000;
+}
+function isCleaned(t) { if (!t) return false; const ms = Date.now() - new Date(t).getTime(); return ms >= 0 && ms < CONFIG.cleanedHideHours * 3600000; }
+let toastTimer = null;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200); }
+
+// ================= Язык =================
+function applyLang() {
+  document.documentElement.lang = settings.lang === 'kz' ? 'kk' : 'ru';
+  document.querySelectorAll('[data-i]').forEach(el => { const v = L(el.dataset.i); if (typeof v === 'string') el.textContent = v; });
+  $('langBtn').textContent = settings.lang === 'kz' ? 'РУС' : 'ҚАЗ';
+  $('askInput').placeholder = L('askPh');
+  $('reportBtn').querySelector('span').textContent = reportMode ? L('stop') : L('report');
+  renderQuick(); renderHow(); renderAll(); renderForecast();
+  if (!state.photo) { $('photoLbl').textContent = L('photoAdd'); $('photoReq').textContent = L('photoReq'); }
+}
+$('langBtn').onclick = () => { settings.lang = settings.lang === 'kz' ? 'ru' : 'kz'; store.set('lang', settings.lang); applyLang(); };
+
+// ================= Настройки =================
+function openSettings(open) {
+  $('settings').style.display = open ? 'block' : 'none';
+  if (open) { $('keyInput').value = settings.key; $('urlInput').value = settings.serverUrl; $('pinInput').value = settings.pin; $('demoInput').checked = settings.demo; }
+}
+$('settingsBtn').onclick = e => { e.stopPropagation(); openSettings($('settings').style.display !== 'block'); };
+$('closeSettings').onclick = () => openSettings(false);
+$('saveBtn').onclick = async () => {
+  settings.key = $('keyInput').value.trim();
+  settings.serverUrl = $('urlInput').value.trim();
+  settings.pin = $('pinInput').value.trim();
+  settings.demo = $('demoInput').checked;
+  store.set('key', settings.key); store.set('serverUrl', settings.serverUrl); store.set('pin', settings.pin);
+  openSettings(false);
+  await checkPin(true);
+  if (!settings.key) { $('status').textContent = L('noKey'); return; }
+  if (!map) startMap(); else load();
+};
+
+async function checkPin(announce) {
+  state.crew = false;
+  if (settings.pin && settings.demo) state.crew = true;
+  else if (settings.pin && settings.serverUrl) {
+    const r = await post({ type: 'checkPin', pin: settings.pin });
+    state.crew = !!(r && r.ok);
+    if (announce) toast(state.crew ? L('pinOk') : L('pinBad'));
+  }
+  renderBadges(); renderList();
+}
+
+// ================= Сеть =================
+async function post(body) {
+  if (!settings.serverUrl) return null;
+  try {
+    // text/plain — «простой» запрос: Apps Script отвечает JSON без CORS-ошибки
+    const res = await fetch(settings.serverUrl, { method: 'POST', body: JSON.stringify(body) });
+    return await res.json();
+  } catch (e) {
+    try { await fetch(settings.serverUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }); return { ok: true, blind: true }; }
+    catch (e2) { return null; }
+  }
+}
+
+async function load() {
+  if (settings.demo) { state.data = demoData(); $('status').textContent = L('demo') + ' · ' + L('updated') + ' ' + hhmm(new Date()); renderAll(); return; }
+  if (!settings.serverUrl) { $('status').textContent = L('noServer'); state.data = { devices: [], reports: [] }; renderAll(); return; }
+  try {
+    // метка времени в адресе и no-store — чтобы браузер не отдал старый ответ из кэша
+    const sep = settings.serverUrl.indexOf('?') >= 0 ? '&' : '?';
+    const res = await fetch(settings.serverUrl + sep + '_=' + Date.now(), { cache: 'no-store' });
+    const data = await res.json();
+    state.data = { devices: data.devices || [], reports: data.reports || [] };
+    // локальные отметки, которые сервер уже вернул, больше не нужны
+    const ids = new Set(state.data.reports.map(r => String(r.id)));
+    state.local = state.local.filter(r => !r.id || !ids.has(String(r.id)));
+    $('status').textContent = L('updated') + ' ' + hhmm(new Date());
+  } catch (e) { $('status').textContent = L('loadErr'); }
+  renderAll();
+}
+
+// ================= Демо-данные =================
+function demoData() {
+  const now = Date.now(), iso = ms => new Date(ms).toISOString();
+  return {
+    devices: [
+      { device_id: 'demo-1', lat: 51.1282, lon: 71.4304, surface_c: -3.1, air_c: -2.0, humidity: 91, dew_point_c: -3.2, risk: 'red', received_at: iso(now - 120000) },
+      { device_id: 'demo-2', lat: 51.1335, lon: 71.4185, surface_c: 0.8, air_c: 0.4, humidity: 88, dew_point_c: -1.2, risk: 'yellow', received_at: iso(now - 240000) },
+      { device_id: 'demo-3', lat: 51.1218, lon: 71.4420, surface_c: 4.2, air_c: 1.5, humidity: 70, dew_point_c: -3.5, risk: 'green', received_at: iso(now - 60000) },
+      { device_id: 'demo-4', lat: 51.1105, lon: 71.4245, surface_c: -1.4, air_c: -0.8, humidity: 93, dew_point_c: -1.6, risk: 'red', received_at: iso(now - 300000), cleaned_at: iso(now - 40 * 60000) }
+    ],
+    reports: [
+      { id: 'd1', lat: 51.1260, lon: 71.4350, comment: 'Ступени у входа в поликлинику', confirms: 4, received_at: iso(now - 50 * 60000), cleaned_at: '' },
+      { id: 'd2', lat: 51.1371, lon: 71.4412, comment: 'Остановка', confirms: 1, received_at: iso(now - 15 * 60000), cleaned_at: '' }
+    ]
+  };
+}
+function demoHistory(dev) {
+  const pts = [], n = 48, base = Number(dev.surface_c) || 0;
+  for (let i = 0; i < n; i++) {
+    const t = Date.now() - (n - 1 - i) * 30 * 60000, k = i / (n - 1);
+    const s = base + 3.2 * Math.cos(k * Math.PI * 1.6) * (1 - k * 0.4);
+    pts.push({ t: new Date(t).toISOString(), s: +s.toFixed(1), d: +(Number(dev.dew_point_c) + 0.8 * Math.sin(k * 5)).toFixed(1) });
+  }
+  return pts;
+}
+
+// ================= Подготовка элементов =================
+function items() {
+  const out = [];
+  (state.data.devices || []).forEach(d => {
+    const lat = Number(d.lat), lon = Number(d.lon);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    const risk = ['red', 'yellow', 'green'].includes(d.risk) ? d.risk : 'unknown';
+    const cl = isCleaned(d.cleaned_at) && risk !== 'green';
+    out.push({ kind: 'sensor', id: String(d.device_id), risk, cleaned: cl, cleaned_at: d.cleaned_at, coords: [lon, lat], d,
+      order: cl ? 8 : RISK_ORDER[risk], title: L(risk), sub: L('sensor') + ' ' + d.device_id + ' · ' + num(d.surface_c) + '\u00a0°C · ' + ago(d.received_at) });
+  });
+  (state.data.reports || []).concat(state.local).forEach(r => {
+    const lat = Number(r.lat), lon = Number(r.lon);
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    const cl = isCleaned(r.cleaned_at);
+    if (r.cleaned_at && !cl) return; // давно убрано — не показываем
+    const c = Number(r.confirms) || 0;
+    out.push({ kind: 'report', id: String(r.id || ''), risk: 'report', cleaned: cl, cleaned_at: r.cleaned_at, coords: [lon, lat], r, unv: !c,
+      order: cl ? 8 : (c >= 3 ? 1 : c ? 3 : 3.5), title: L('reportT') + (r.comment ? ': ' + r.comment : ''),
+      sub: ago(r.received_at) + (c ? ' · ' + L('confirms') + ': ' + c : ' · ' + L('unverified')) });
+  });
+  return out;
+}
+function visible(it) { return it.kind === 'report' ? filters.report : (filters[it.risk] !== false); }
+
+// ================= Отрисовка =================
+function renderAll() { renderStats(); renderMarkers(); renderList(); renderBadges(); }
+
+function renderStats() {
+  const all = items().filter(i => !i.cleaned);
+  $('nRed').textContent = all.filter(i => i.risk === 'red').length;
+  $('nYellow').textContent = all.filter(i => i.risk === 'yellow').length;
+  $('nGreen').textContent = all.filter(i => i.risk === 'green').length;
+  $('nReport').textContent = all.filter(i => i.kind === 'report').length;
+  document.querySelectorAll('.stat').forEach(b => { const on = filters[b.dataset.f]; b.classList.toggle('off', !on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+}
+document.querySelectorAll('.stat').forEach(b => b.onclick = () => { filters[b.dataset.f] = !filters[b.dataset.f]; renderAll(); });
+
+function renderBadges() {
+  const bar = $('demoBar');
+  bar.hidden = !settings.demo;
+  if (settings.demo) {
+    bar.innerHTML = '<div></div>' + (settings.serverUrl ? '<a target="_top"></a>' : '');
+    bar.firstChild.textContent = L('demoBar');
+    const a = bar.querySelector('a');
+    if (a) { a.textContent = L('live'); a.href = settings.serverUrl + (settings.serverUrl.indexOf('?') >= 0 ? '&' : '?') + 'page=map'; }
+  }
+  $('badges').innerHTML = (settings.demo ? '<span class="badge demo">' + esc(L('demo')) + '</span> ' : '') + (state.crew ? '<span class="badge crew">' + esc(L('crew')) + '</span>' : '');
+}
+
+function renderMarkers() {
+  if (!map) return;
+  markers.forEach(m => m.destroy()); markers = [];
+  items().filter(visible).forEach(it => {
+    const el = document.createElement('div');
+    el.className = 'mk ' + (it.kind === 'report' ? 'report' : it.risk) + (it.cleaned ? ' cleaned' : '') + (it.unv ? ' unv' : '');
+    el.title = it.title;
+    el.addEventListener('click', e => { e.stopPropagation(); openPopup(it); });
+    markers.push(new mapgl.HtmlMarker(map, { coordinates: it.coords, html: el, anchor: [13, 13], zIndex: it.risk === 'red' ? 3 : 2 }));
+  });
+}
+
+function renderList() {
+  const ul = $('list');
+  const list = items().filter(i => i.risk !== 'green' && visible(i)).sort((a, b) => a.order - b.order);
+  $('nList').textContent = list.filter(i => !i.cleaned).length;
+  ul.innerHTML = '';
+  if (!list.length) { ul.innerHTML = '<li class="empty" style="display:block">' + esc(L('noDanger')) + '</li>'; return; }
+  list.forEach(it => {
+    const li = document.createElement('li');
+    const color = it.cleaned ? COLORS.cleaned : COLORS[it.kind === 'report' ? 'report' : it.risk];
+    li.innerHTML = '<span class="d" style="background:' + color + '"></span>' +
+      '<div><div class="t">' + esc(it.title) + '</div><div class="s">' + esc(it.sub) +
+      (it.cleaned ? ' · ' + esc(L('cleanedAt')) + ' ' + esc(hhmm(it.cleaned_at)) : '') + '</div></div><div class="acts"></div>';
+    li.querySelector('.t').onclick = () => focusItem(it);
+    const acts = li.querySelector('.acts');
+    acts.appendChild(actionBtn(L('show'), '', () => focusItem(it)));
+    if (it.cleaned) acts.appendChild(actionBtn('✓ ' + L('cleaned'), 'done', null));
+    else if (state.crew) acts.appendChild(actionBtn(L('markCleaned'), 'ok', () => markCleaned(it)));
+    ul.appendChild(li);
+  });
+}
+function actionBtn(text, cls, fn) {
+  const b = document.createElement('button');
+  b.className = 'chip' + (cls ? ' ' + cls : '');
+  b.textContent = text;
+  if (fn) b.onclick = e => { e.stopPropagation(); fn(); }; else b.disabled = true;
+  return b;
+}
+
+function renderHow() {
+  $('how').innerHTML = '<p>' + esc(L('howText')) + '</p>' +
+    L('how').map(([c, txt]) => '<div class="row"><i style="background:' + COLORS[c === 'blue' ? 'report' : c] + '"></i><span>' + esc(txt) + '</span></div>').join('') +
+    '<p style="color:var(--muted);font-size:13px">' + esc(L('spamHow')) + '</p>' +
+    '<p style="color:var(--muted);font-size:13px">' + esc(L('fcNote')) + '</p>';
+}
+function setTab(t) {
+  state.tab = t;
+  $('tabList').setAttribute('aria-selected', t === 'list'); $('tabHow').setAttribute('aria-selected', t === 'how');
+  $('list').hidden = t !== 'list'; $('how').hidden = t !== 'how';
+}
+$('tabList').onclick = () => setTab('list');
+$('tabHow').onclick = () => setTab('how');
+
+// ================= Карточка точки =================
+function closePopup() { if (popup) { popup.destroy(); popup = null; } }
+function focusItem(it) {
+  if (!map) return;
+  map.setCenter(it.coords); map.setZoom(16.5);
+  openPopup(it);
+  if (window.innerWidth <= 640) $('panel').classList.add('collapsed');
+}
+function openPopup(it) {
+  closePopup();
+  const el = document.createElement('div');
+  el.className = 'pop';
+  ['click', 'mousedown', 'pointerdown', 'touchstart', 'wheel'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
+  const color = it.cleaned ? COLORS.cleaned : COLORS[it.kind === 'report' ? 'report' : it.risk];
+  let html = '<div class="ttl"><span class="pill" style="background:' + color + '">' + esc(it.kind === 'report' ? L('reportT') : L(it.risk)) + '</span><button class="x" aria-label="×">×</button></div>';
+  if (it.kind === 'sensor') {
+    const d = it.d;
+    html += '<div style="margin-top:6px"><b>' + esc(L('sensor') + ' ' + d.device_id) + '</b></div>' +
+      '<div class="grid4"><div><small>' + esc(L('surface')) + '</small><b>' + num(d.surface_c) + ' °C</b></div>' +
+      '<div><small>' + esc(L('dew')) + '</small><b>' + num(d.dew_point_c) + ' °C</b></div>' +
+      '<div><small>' + esc(L('air')) + '</small><b>' + num(d.air_c) + ' °C</b></div>' +
+      '<div><small>' + esc(L('hum')) + '</small><b>' + num(d.humidity, 0) + ' %</b></div></div>' +
+      '<div class="spark"><div class="lg"><span><i style="background:#1677c9"></i>' + esc(L('surface')) + '</span><span><i style="background:#98a2b3"></i>' + esc(L('dew')) + '</span><span style="margin-left:auto">' + esc(L('chart')) + '</span></div><div class="sv">' + esc(L('loading')) + '</div></div>' +
+      '<div class="meta">' + esc(ago(d.received_at)) + (it.cleaned ? ' · ' + esc(L('cleanedAt')) + ' ' + esc(hhmm(it.cleaned_at)) : '') + '</div>';
+  } else {
+    const r = it.r;
+    const pid = String(r.photo || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (pid) html += '<a class="photo" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + pid + '/view"><img alt="' + esc(L('photoAlt')) + '" loading="lazy" src="https://drive.google.com/thumbnail?id=' + pid + '&sz=w640"></a>';
+    else if (r.photoLocal) html += '<div class="photo"><img alt="' + esc(L('photoAlt')) + '" src="' + esc(r.photoLocal) + '"></div>';
+    html += '<div style="margin-top:8px;font-weight:700;font-size:14.5px">' + esc(r.comment || '—') + '</div>' +
+      '<div class="meta">' + esc(ago(r.received_at)) + ' · ' + esc(L('confirms')) + ': <span class="cnt">' + (Number(r.confirms) || 0) + '</span>' +
+      (it.cleaned ? ' · ' + esc(L('cleanedAt')) + ' ' + esc(hhmm(it.cleaned_at)) : '') + '</div>';
+  }
+  html += '<div class="acts"></div>';
+  el.innerHTML = html;
+  el.querySelector('.x').onclick = closePopup;
+  const acts = el.querySelector('.acts');
+  if (it.kind === 'report' && !it.cleaned && it.id) {
+    if (confirmedIds.includes(it.id)) acts.appendChild(actionBtn('✓ ' + L('confirmed'), 'done', null));
+    else {
+      acts.appendChild(actionBtn(L('confirm'), '', () => voteReport(it, el, 1)));
+      acts.appendChild(actionBtn(L('dispute'), 'warn', () => voteReport(it, el, -1)));
+    }
+  }
+  if (state.crew && !it.cleaned && it.risk !== 'green') acts.appendChild(actionBtn(L('markCleaned'), 'ok', () => markCleaned(it)));
+  if (state.crew && it.kind === 'report' && it.id) acts.appendChild(actionBtn(L('reject'), 'warn', () => rejectReport(it)));
+  popup = new mapgl.HtmlMarker(map, { coordinates: it.coords, html: el, zIndex: 10 });
+  if (it.kind === 'sensor') loadHistory(it, el.querySelector('.sv'));
+}
+
+async function loadHistory(it, box) {
+  await new Promise(r => setTimeout(r, 80)); // карта вставляет карточку в страницу не сразу
+  let pts = [];
+  if (settings.demo) pts = demoHistory(it.d);
+  else if (settings.serverUrl) {
+    try {
+      const sep = settings.serverUrl.indexOf('?') >= 0 ? '&' : '?';
+      const res = await fetch(settings.serverUrl + sep + 'history=' + encodeURIComponent(it.id));
+      pts = ((await res.json()).points || []).map(p => ({ t: p.t, s: Number(p.s), d: Number(p.d) }));
+    } catch (e) { pts = []; }
+  }
+  pts = pts.filter(p => isFinite(p.s));
+  if (!box.isConnected) return;
+  if (pts.length < 3) { box.previousElementSibling.style.display = 'none'; box.textContent = L('chartNo'); box.style.cssText = 'font-size:12px;color:var(--muted);padding:6px 0'; return; }
+  box.innerHTML = spark(pts);
+}
+
+function spark(pts) {
+  const W = 244, H = 70, P = 4;
+  const vals = pts.flatMap(p => [p.s, p.d]).filter(isFinite).concat([0]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 2) { hi += 1; lo -= 1; }
+  const x = i => P + (W - 2 * P) * i / (pts.length - 1);
+  const y = v => P + (H - 2 * P) * (hi - v) / (hi - lo);
+  const line = key => pts.map((p, i) => isFinite(p[key]) ? (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[key]).toFixed(1) : '').join(' ');
+  const y0 = y(0).toFixed(1);
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="' + esc(L('chart')) + '">' +
+    '<line x1="0" x2="' + W + '" y1="' + y0 + '" y2="' + y0 + '" stroke="#c9d3df" stroke-width="1" stroke-dasharray="3 3"/>' +
+    '<text x="2" y="' + (Number(y0) - 3) + '" font-size="9" fill="#5b6b80">0 °C</text>' +
+    '<path d="' + line('d') + '" fill="none" stroke="#98a2b3" stroke-width="2" stroke-dasharray="4 3"/>' +
+    '<path d="' + line('s') + '" fill="none" stroke="#1677c9" stroke-width="2" stroke-linejoin="round"/></svg>';
+}
+
+// ================= Действия =================
+async function voteReport(it, el, v) {
+  confirmedIds.push(it.id); store.set('confirmed', JSON.stringify(confirmedIds.slice(-200)));
+  const acts = el.querySelector('.acts');
+  acts.querySelectorAll('.chip:not(.ok)').forEach(b => b.remove());
+  acts.prepend(actionBtn('✓ ' + L('confirmed'), 'done', null));
+  if (v > 0) { it.r.confirms = (Number(it.r.confirms) || 0) + 1; const cnt = el.querySelector('.cnt'); if (cnt) cnt.textContent = it.r.confirms; }
+  if (settings.demo) { toast(v > 0 ? L('thanks') : L('disputed')); renderList(); return; }
+  const r = await post({ type: 'vote', id: it.id, v, device: deviceId });
+  toast(r && r.error === 'voted' ? L('voted') : r && r.error === 'rate' ? L('errRate') : v > 0 ? L('thanks') : L('disputed'));
+  if (r && r.hidden) closePopup();
+  load();
+}
+async function rejectReport(it) {
+  if (settings.demo) { state.data.reports = state.data.reports.filter(x => x !== it.r); closePopup(); renderAll(); toast(L('rejected')); return; }
+  const r = await post({ type: 'reject', pin: settings.pin, id: it.id });
+  if (r && r.ok) { toast(L('rejected')); closePopup(); load(); } else toast(r && r.error === 'bad pin' ? L('pinBad') : L('loadErr'));
+}
+
+async function markCleaned(it) {
+  const now = new Date().toISOString();
+  if (settings.demo) { (it.kind === 'report' ? it.r : it.d).cleaned_at = now; toast(L('cleanedOk')); closePopup(); renderAll(); return; }
+  const r = await post({ type: 'cleaned', pin: settings.pin, kind: it.kind, id: it.id });
+  if (r && r.ok) { (it.kind === 'report' ? it.r : it.d).cleaned_at = now; toast(L('cleanedOk')); closePopup(); renderAll(); load(); }
+  else toast(r && r.error === 'bad pin' ? L('pinBad') : L('loadErr'));
+}
+
+// ---------- Отметка жителя ----------
+function renderQuick() {
+  const q = $('quick'); q.innerHTML = '';
+  L('quick').forEach(w => {
+    const b = document.createElement('button');
+    b.textContent = w; b.setAttribute('aria-pressed', state.quick === w ? 'true' : 'false');
+    b.onclick = () => { state.quick = state.quick === w ? '' : w; renderQuick(); };
+    q.appendChild(b);
+  });
+}
+function setReportMode(on) {
+  reportMode = on;
+  $('reportBtn').classList.toggle('active', on);
+  $('reportBtn').querySelector('span').textContent = on ? L('stop') : L('report');
+  $('hint').style.display = on ? 'block' : 'none';
+  if (on) { closePopup(); if (window.innerWidth <= 640) $('panel').classList.add('collapsed'); }
+}
+$('reportBtn').onclick = () => setReportMode(!reportMode);
+$('askCancel').onclick = () => { $('ask').style.display = 'none'; state.pendingAt = null; showAskErr(''); resetPhoto(); setReportMode(false); };
+// ---------- Проверка комментария прямо на карте (те же правила, что на сервере) ----------
+const BAD_WORDS = /(ху[йеёияю]|пизд|(^|[^а-яё])[её]б(ат|ан|ну|ал|ут|ыр)|бля|муда[кч]|пид[оа]р|шлюх|қотақ)/i;
+const LINKS = /(https?:|www\.|t\.me|\.(com|ru|kz|org|net|io)\b|@\w{3,})/i;
+const VOWELS = 'аәеёиоөуұүыіэюяaeiouy';
+const PLACE = /(тротуар|ступен|ступень|лестниц|остановк|двор|переход|вход|выход|подъезд|подьезд|крыльц|дорог|дорожк|улиц|ул\.|проспект|пр\.|просп|шоссе|бульвар|переул|мкр|микрорайон|дом|здани|школ|гимнази|лице|детсад|садик|сад|больниц|поликлиник|клиник|аптек|магазин|супермаркет|рын(ок|к)|базар|тц|трц|бц|жк|парк|сквер|аллея|набережн|мост|парковк|стоянк|гараж|площад|станц|вокзал|аэропорт|lrt|автобус|универ|колледж|офис|банк|кафе|ресторан|мечет|церк|акимат|цон|спуск|подъ[её]м|подъем|склон|горк|пандус|тропин|угол|углу|поворот|перекр[её]ст|светофор|зебр|арк|ворот|забор|подземн|надземн|мечеть|стадион|арен|театр|музей|библиотек|бассейн|спортзал|фитнес|почт|лед|лёд|льд|скольз|налед|гололед|гололёд|каток|катк|снег|сугроб|лужа|луж|сосул|мерзл|замерз|обледен|наледь|корк|жол|баспалдақ|аялдама|аула|өткел|кіреберіс|есік|көше|даңғыл|үй|мектеп|балабақша|аурухана|емхана|дәріхана|дүкен|базар|саябақ|көпір|алаң|бекет|мұз|тайғақ|көктайғақ|қар|сырғанақ|тайғанақ|ғимарат|бұрыш|жанында|қасында)/i;
+const ADDRESS = /[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ][a-zа-яёәғқңөұүһі\-]{2,}\s*,?\s*\d{1,4}/;
+function freeText(c) {
+  for (const ch of T.ru.quick.concat(T.kz.quick)) {
+    if (c === ch) return '';
+    if (c.indexOf(ch + ': ') === 0) return c.slice(ch.length + 2).trim();
+  }
+  return c;
+}
+function commentProblem(c) {
+  c = String(c || '').trim();
+  if (!c) return '';
+  if (LINKS.test(c)) return 'link';
+  if (BAD_WORDS.test(c)) return 'words';
+  const extra = freeText(c);
+  if (!extra) return '';
+  if (!/[a-zа-яёәғқңөұүһі]/i.test(c) || /(.)\1{3,}/i.test(c) ||
+      /[бвгджзйклмнпрстфхцчшщғқңһbcdfghjklmnpqrstvwxz]{5,}/i.test(extra) ||
+      (extra.match(/[a-zа-яёәғқңөұүһі]+/gi) || []).some(w => w.length >= 3 && w === w.toLowerCase() && ![...w].some(ch => VOWELS.includes(ch))))
+    return 'nonsense';
+  if (!PLACE.test(extra) && !ADDRESS.test(extra)) return 'irrelevant';
+  return '';
+}
+const ERR_KEY = { words: 'eWords', link: 'eLink', nonsense: 'eNonsense', irrelevant: 'eIrrelevant', far: 'eFar', rate: 'eRate', bot: 'eBot', photo: 'ePhoto', photo_big: 'ePhotoBig', photo_old: 'ePhotoOld', photo_bad: 'ePhotoBad' };
+
+// ---------- Фото: обязательно, сжимаем на устройстве до ~1280 px JPEG ----------
+const PHOTO_MAX_AGE_MS = 24 * 3600 * 1000;
+function resetPhoto() {
+  state.photo = null;
+  $('photoInput').value = '';
+  $('photoPrev').style.display = 'none'; $('photoPrev').removeAttribute('src');
+  $('photoBtn').classList.remove('has');
+  $('photoLbl').textContent = L('photoAdd'); $('photoReq').textContent = L('photoReq');
+}
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+async function compressPhoto(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { src = await loadImage(file); }
+  const max = 1280, k = Math.min(1, max / Math.max(src.width, src.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  let q = 0.72, url = c.toDataURL('image/jpeg', q);
+  while (url.length > 600000 && q > 0.4) { q -= 0.12; url = c.toDataURL('image/jpeg', q); }
+  return url;
+}
+$('photoInput').addEventListener('change', async () => {
+  const file = $('photoInput').files && $('photoInput').files[0];
+  if (!file) return;
+  showAskErr('');
+  if (!/^image\//.test(file.type || 'image/')) { resetPhoto(); showAskErr('photo_bad'); return; }
+  if (file.lastModified && Date.now() - file.lastModified > PHOTO_MAX_AGE_MS) { resetPhoto(); showAskErr('photo_old'); return; }
+  $('photoLbl').textContent = L('photoBusy'); $('photoReq').textContent = '';
+  try {
+    state.photo = await compressPhoto(file);
+    $('photoPrev').src = state.photo; $('photoPrev').style.display = 'block';
+    $('photoBtn').classList.add('has');
+    $('photoLbl').textContent = L('photoChange');
+  } catch (e) { resetPhoto(); showAskErr('photo_bad'); }
+});
+function showAskErr(code) {
+  const box = $('askErr');
+  if (!code) { box.hidden = true; box.textContent = ''; return; }
+  box.textContent = L(ERR_KEY[code] || 'eOther');
+  box.hidden = false;
+}
+$('askInput').addEventListener('input', () => showAskErr(''));
+
+$('askSend').onclick = async () => {
+  if (!state.pendingAt || state.sending) return;
+  const [lon, lat] = state.pendingAt;
+  const extra = $('askInput').value.trim();
+  const comment = [state.quick, extra].filter(Boolean).join(': ').slice(0, 200);
+  const problem = commentProblem(comment);
+  if (problem) { showAskErr(problem); $('askInput').focus(); return; }   // форма остаётся открытой, текст не стирается
+  if (!state.photo) { showAskErr('photo'); return; }                       // фото обязательно
+
+  const photo = state.photo;
+  const finish = () => { state.pendingAt = null; state.quick = ''; showAskErr(''); resetPhoto(); $('ask').style.display = 'none'; setReportMode(false); };
+  if (settings.demo) {
+    finish();
+    state.local.push({ id: 'local-' + Date.now(), lat, lon, comment, confirms: 0, received_at: new Date().toISOString(), cleaned_at: '', photoLocal: photo });
+    renderAll(); toast(L('demoSent')); return;
+  }
+  state.sending = true;
+  const btn = $('askSend'); btn.disabled = true; btn.textContent = L('sending');
+  const r = await post({ type: 'report', lat, lon, comment, photo, device: deviceId, hp: $('hpInput').value, t: Date.now() - (state.askAt || 0) });
+  state.sending = false; btn.disabled = false; btn.textContent = L('send');
+
+  if (r && r.ok && r.merged) {
+    finish(); confirmedIds.push(String(r.id)); store.set('confirmed', JSON.stringify(confirmedIds.slice(-200)));
+    toast(L('merged')); load();
+  } else if (r && r.ok) {
+    finish();
+    state.local.push({ id: r.id || '', lat, lon, comment, confirms: 0, received_at: new Date().toISOString(), cleaned_at: '', photo: r.photo || '', photoLocal: photo });
+    renderAll(); toast(L('sent')); load();
+  } else if (r && r.error) {
+    // Ошибка по тексту — оставляем форму, чтобы человек исправил; остальное — сообщение и закрыть
+    if (['words', 'link', 'nonsense', 'irrelevant', 'bot', 'photo', 'photo_big'].includes(r.error)) showAskErr(r.error);
+    else { finish(); toast(L(ERR_KEY[r.error] || 'eOther')); }
+  } else {
+    finish(); toast(L('sentLocal'));
+  }
+};
+
+// ================= Прогноз (Open-Meteo) =================
+let forecast = null;
+// Самый опасный гололёд — около нуля: от −6 до +2 °C. В сильный мороз лёд сухой, риск ниже.
+function hourRisk(h, prev) {
+  const t = h.t, rh = h.rh, p = h.p;
+  if (FREEZING.includes(wxKind(h.code))) return 'red';         // ледяной дождь / морось — гололёд сразу
+  const crossed = prev && prev.t > 0 && t <= 0;               // оттепель сменилась морозом
+  if (t <= 0 && t >= -6 && (p > 0 || rh >= 90 || crossed)) return 'red';
+  if (t <= 2 && t >= -6 && (rh >= 85 || p > 0)) return 'yellow';
+  if (t < -6 && p > 0) return 'yellow';                       // снег в мороз — укатанный снег
+  return 'green';
+}
+// Коды погоды WMO → вид значка и подпись
+const WX = {
+  ru: { clear: 'Ясно', cloudy: 'Облачно', partly: 'Переменная облачность', fog: 'Туман', drizzle: 'Морось', fdrizzle: 'Ледяная морось', rain: 'Дождь', frain: 'Ледяной дождь', snow: 'Снег', showers: 'Ливень', snowshowers: 'Снегопад', storm: 'Гроза' },
+  kz: { clear: 'Ашық', cloudy: 'Бұлтты', partly: 'Ауыспалы бұлтты', fog: 'Тұман', drizzle: 'Себезгі', fdrizzle: 'Мұзды себезгі', rain: 'Жаңбыр', frain: 'Мұзды жаңбыр', snow: 'Қар', showers: 'Нөсер', snowshowers: 'Қар жауады', storm: 'Найзағай' }
+};
+function wxKind(c) {
+  c = Number(c);
+  if (c === 0) return 'clear'; if (c === 1 || c === 2) return 'partly'; if (c === 3) return 'cloudy';
+  if (c === 45 || c === 48) return 'fog'; if (c === 56 || c === 57) return 'fdrizzle'; if (c >= 51 && c <= 55) return 'drizzle';
+  if (c === 66 || c === 67) return 'frain'; if (c >= 61 && c <= 65) return 'rain'; if (c >= 71 && c <= 77) return 'snow';
+  if (c >= 80 && c <= 82) return 'showers'; if (c === 85 || c === 86) return 'snowshowers'; if (c >= 95) return 'storm';
+  return 'cloudy';
+}
+const FREEZING = ['fdrizzle', 'frain'];
+function wxIcon(kind, size) {
+  const s = size || 22, sun = '<circle cx="12" cy="12" r="4.2" fill="#f5b301"/><g stroke="#f5b301" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g>';
+  const cloud = (y, f) => '<path d="M7 ' + (17 + y) + 'h10a4 4 0 0 0 .4-8 5.5 5.5 0 0 0-10.6 1.3A3.4 3.4 0 0 0 7 ' + (17 + y) + 'z" fill="' + (f || '#b8c4d3') + '"/>';
+  let g;
+  if (kind === 'clear') g = sun;
+  else if (kind === 'partly') g = '<g transform="translate(-3 -3) scale(.75)">' + sun + '</g>' + cloud(1);
+  else if (kind === 'fog') g = '<g stroke="#98a2b3" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M6 13h12M4 17h16"/></g>';
+  else if (kind === 'snow' || kind === 'snowshowers') g = cloud(-3) + '<g fill="#7fb2e5"><circle cx="8" cy="19" r="1.4"/><circle cx="12" cy="21" r="1.4"/><circle cx="16" cy="19" r="1.4"/></g>';
+  else if (kind === 'storm') g = cloud(-3, '#8a96a8') + '<path d="M12 15l-2 4h3l-2 4" stroke="#f5b301" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+  else if (FREEZING.includes(kind)) g = cloud(-3, '#8a96a8') + '<g stroke="#d92d20" stroke-width="1.8" stroke-linecap="round"><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></g>';
+  else if (kind === 'rain' || kind === 'showers' || kind === 'drizzle') g = cloud(-3, '#8a96a8') + '<g stroke="#2563eb" stroke-width="1.8" stroke-linecap="round"><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></g>';
+  else g = cloud(0);
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" aria-hidden="true">' + g + '</svg>';
+}
+let weather = null;
+async function loadForecast() {
+  try {
+    const [lon, lat] = CONFIG.center;
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,precipitation' +
+      '&hourly=temperature_2m,relative_humidity_2m,precipitation,weather_code&forecast_hours=12' +
+      '&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum&forecast_days=3' +
+      '&wind_speed_unit=ms&timezone=auto';
+    const j = await (await fetch(url, { cache: 'no-store' })).json();
+    const H = j.hourly;
+    forecast = H.time.map((tm, i) => ({ time: tm, t: H.temperature_2m[i], rh: H.relative_humidity_2m[i], p: H.precipitation[i], code: H.weather_code[i] }));
+    forecast.forEach((h, i) => { h.risk = hourRisk(h, forecast[i - 1]); });
+    const C = j.current || {}, D = j.daily || { time: [] };
+    weather = {
+      t: C.temperature_2m, feels: C.apparent_temperature, rh: C.relative_humidity_2m, wind: C.wind_speed_10m, code: C.weather_code, p: C.precipitation,
+      days: D.time.map((d, i) => ({ date: d, max: D.temperature_2m_max[i], min: D.temperature_2m_min[i], code: D.weather_code[i], p: D.precipitation_sum[i] }))
+    };
+  } catch (e) { forecast = 'err'; weather = null; }
+  renderForecast();
+}
+function deg(v) { return (v === null || v === undefined || isNaN(v)) ? '—' : (Math.round(v) > 0 ? '+' : '') + Math.round(v) + '°'; }
+function renderWeather() {
+  const box = $('wx');
+  if (!weather) { box.hidden = true; return; }
+  box.hidden = false;
+  const k = wxKind(weather.code), W = WX[settings.lang] || WX.ru, loc = settings.lang === 'kz' ? 'kk-KZ' : 'ru-RU';
+  const dayName = (d, i) => i === 0 ? L('today') : i === 1 ? L('tomorrow') : new Date(d + 'T12:00').toLocaleDateString(loc, { weekday: 'short' });
+  box.innerHTML =
+    '<div class="wx-now">' + wxIcon(k, 44) +
+      '<div><div class="wx-t">' + esc(deg(weather.t)) + '</div><div class="wx-d">' + esc(W[k]) + '</div></div>' +
+      '<div class="wx-meta"><span>' + esc(L('feels')) + ' <b>' + esc(deg(weather.feels)) + '</b></span>' +
+      '<span>' + esc(L('wind')) + ' <b>' + esc(num(weather.wind, 0)) + '\u00a0' + esc(L('ms')) + '</b></span>' +
+      '<span>' + esc(L('hum').toLowerCase()) + ' <b>' + esc(num(weather.rh, 0)) + '\u00a0%</b></span></div>' +
+    '</div>' +
+    (FREEZING.includes(k) ? '<div class="wx-alert">' + esc(L('freezingNow')) + '</div>' : '') +
+    '<div class="wx-days">' + weather.days.map((d, i) =>
+      '<div><span>' + esc(dayName(d.date, i)) + '</span>' + wxIcon(wxKind(d.code), 24) +
+      '<b>' + esc(deg(d.max)) + '</b><small>' + esc(deg(d.min)) + '</small></div>').join('') + '</div>';
+}
+function renderForecast() {
+  renderWeather();
+  const fc = $('fc'), fx = $('fcX'), sum = $('fcSum');
+  if (!forecast) return;
+  fc.style.display = fx.style.display = forecast === 'err' ? 'none' : '';
+  if (forecast === 'err') { sum.textContent = L('fcErr'); return; }
+  const ts = forecast.map(h => h.t), lo = Math.min(...ts, -2), hi = Math.max(...ts, 2);
+  const W = WX[settings.lang] || WX.ru;
+  fc.innerHTML = forecast.map(h => {
+    const hgt = 18 + 36 * (hi - h.t) / (hi - lo || 1); // холоднее — выше столбик
+    return '<div title="' + esc(h.time.slice(11, 16) + ' · ' + h.t.toFixed(1) + ' °C · ' + W[wxKind(h.code)] + ' · ' + h.rh + ' %') + '" style="height:' + hgt.toFixed(0) + 'px;background:' + COLORS[h.risk] + '"></div>';
+  }).join('');
+  fx.innerHTML = forecast.map((h, i) => '<span>' + (i % 2 === 0 ? esc(h.time.slice(11, 13)) + '<br><b>' + esc(deg(h.t)) + '</b>' : '') + '</span>').join('');
+  const first = forecast.find(h => h.risk !== 'green');
+  sum.textContent = first ? L('fcRisk') + first.time.slice(11, 16) + ' (' + first.t.toFixed(0) + ' °C)' : L('fcNone');
+  sum.style.color = first ? (first.risk === 'red' ? 'var(--red)' : '#9a6a00') : 'var(--green)';
+}
+
+// ================= Карта =================
+function startMap() {
+  map = new mapgl.Map('map', { center: CONFIG.center, zoom: CONFIG.zoom, key: settings.key, zoomControl: 'bottomRight' });
+  map.on('click', e => {
+    if (!reportMode) { closePopup(); return; }
+    // Рядом уже есть отметка? Тогда не создаём новую, а предлагаем подтвердить существующую
+    const [clon, clat] = e.lngLat;
+    const near = items().filter(i => i.kind === 'report' && !i.cleaned)
+      .map(i => ({ i, d: distM(clat, clon, i.coords[1], i.coords[0]) }))
+      .filter(x => x.d <= CONFIG.mergeMeters).sort((a, b) => a.d - b.d)[0];
+    if (near) { setReportMode(false); focusItem(near.i); toast(L('nearExists')); return; }
+    state.pendingAt = e.lngLat;
+    state.askAt = Date.now();
+    $('hint').style.display = 'none';
+    $('askInput').value = '';
+    showAskErr('');
+    resetPhoto();
+    renderQuick();
+    $('ask').style.display = 'block';
+  });
+  load();
+  clearInterval(loadTimer);
+  loadTimer = setInterval(() => { if (!document.hidden) load(); }, CONFIG.refreshMs);
+}
+// вернулись на вкладку — сразу подтягиваем новые метки
+document.addEventListener('visibilitychange', () => { if (!document.hidden && map) { load(); } });
+window.addEventListener('focus', () => { if (map) load(); });
+
+$('refreshBtn').onclick = () => { load(); loadForecast(); };
+let meMarker = null;
+$('locBtn').onclick = () => {
+  if (!navigator.geolocation || !map) { toast(L('locErr')); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    const c = [p.coords.longitude, p.coords.latitude];
+    map.setCenter(c); map.setZoom(16);
+    if (meMarker) meMarker.destroy();
+    const el = document.createElement('div');
+    el.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#1677c9;border:3px solid #fff;box-shadow:0 0 0 6px rgba(22,119,201,.25)';
+    meMarker = new mapgl.HtmlMarker(map, { coordinates: c, html: el, anchor: [9, 9] });
+  }, () => toast(L('locErr')), { enableHighAccuracy: true, timeout: 10000 });
+};
+$('head').onclick = e => { if (window.innerWidth <= 640 && !e.target.closest('button')) $('panel').classList.toggle('collapsed'); };
+
+// ================= Старт =================
+store.set('demo', 'false'); // старое «залипшее» значение демо больше не используется
+applyLang();
+setTab('list');
+loadForecast();
+setInterval(loadForecast, CONFIG.forecastMs);
+checkPin(false);
+if (!settings.key) { openSettings(true); $('status').textContent = L('noKey'); }
+else startMap();
+}
+</script>
+</body>
+</html>
